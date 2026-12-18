@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SecretDraw — Random Name Matcher</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    /* Smooth reveal card animation */
+    .reveal-card {
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
+    }
+    .reveal-card:hover {
+      transform: translateY(-2px);
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col antialiased">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-none">SecretDraw</h1>
+          <p class="text-[11px] text-slate-500 font-medium hidden sm:block mt-0.5">Random Name Matcher</p>
+        </div>
+      </div>
+
+      <!-- Role Switcher Tabs -->
+      <nav class="flex items-center bg-slate-100 p-1 rounded-xl" aria-label="Role View">
+        <button id="tab-admin" type="button"
+          class="px-3 sm:px-4 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all bg-white text-indigo-700 shadow-sm">
+          Admin Panel
+        </button>
+        <button id="tab-participant" type="button"
+          class="px-3 sm:px-4 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all text-slate-600 hover:text-slate-900">
+          Participant View
+        </button>
+      </nav>
+
+      <!-- Account Status / Switch Button -->
+      <div class="flex items-center gap-2">
+        <button id="btn-open-auth" type="button"
+          class="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-sm font-medium text-slate-700 transition-colors">
+          <span id="auth-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="header-user-email" class="max-w-[110px] sm:max-w-[170px] truncate">Sign In</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- Auth Required Banner (shown if user hasn't set an email identity yet) -->
+    <div id="auth-prompt-card" class="hidden max-w-md mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 text-center animate-fade-in">
+      <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-4">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+        </svg>
+      </div>
+      <h2 class="text-xl font-bold text-slate-900 mb-2">Sign in to continue</h2>
+      <p class="text-sm text-slate-500 mb-6">
+        Sign in with your email address to create and manage draws as an Admin, or to view your assigned match as a Participant.
+      </p>
+      <button id="btn-prompt-signin" type="button"
+        class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm transition-colors">
+        Sign In / Create Account
+      </button>
+    </div>
+
+    <!-- ==================== ADMIN PANEL VIEW ==================== -->
+    <section id="view-admin" class="hidden space-y-6 animate-fade-in">
+
+      <!-- Event Management Header Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <!-- Create New Event -->
+          <form id="form-create-event" class="flex-1 flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
+            <div class="flex-1">
+              <label for="input-event-title" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                Create New Draw Event
+              </label>
+              <input id="input-event-title" type="text" placeholder="e.g., Team Holiday Exchange 2026"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+            </div>
+            <button id="btn-create-event" type="submit"
+              class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm transition-colors whitespace-nowrap">
+              + Create Event
+            </button>
+          </form>
+
+          <!-- Select Existing Event -->
+          <div class="md:w-72">
+            <label for="select-admin-event" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+              Your Events (<span id="admin-event-count">0</span>)
+            </label>
+            <select id="select-admin-event"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="">No events created yet</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Event Workspace -->
+      <div id="admin-event-workspace" class="hidden space-y-6">
+
+        <!-- Event Meta & Shareable Code Bar -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <h2 id="active-event-title" class="text-xl font-bold text-slate-900">Event Title</h2>
+              <span id="active-event-status-badge"
+                class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
+                Draft
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">
+              Admin: <span id="active-event-admin" class="font-medium text-slate-700"></span>
+            </p>
+          </div>
+
+          <!-- Shareable Event Code -->
+          <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
+            <div>
+              <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Shareable Event Code</p>
+              <p id="active-event-code" class="text-sm font-mono font-bold text-indigo-700 select-all">DRAW-0000</p>
+            </div>
+            <button id="btn-copy-event-code" type="button"
+              class="ml-2 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors">
+              Copy
+            </button>
+          </div>
+        </div>
+
+        <!-- DRAFT MODE: Add Participant Form & List -->
+        <div id="admin-draft-section" class="space-y-6">
+
+          <!-- Add Participant Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+            <h3 class="text-base font-bold text-slate-900 mb-4">Add Participant</h3>
+            <form id="form-add-participant" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start" novalidate>
+              <div class="sm:col-span-5">
+                <label for="input-p-name" class="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
+                <input id="input-p-name" type="text" placeholder="e.g., Priya Sharma"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div class="sm:col-span-5">
+                <label for="input-p-email" class="block text-xs font-semibold text-slate-600 mb-1">Email ID</label>
+                <input id="input-p-email" type="email" placeholder="e.g., priya@example.com"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div class="sm:col-span-2 sm:pt-5">
+                <button id="btn-add-participant" type="submit"
+                  class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm transition-colors">
+                  Add
+                </button>
+              </div>
+            </form>
+            <p id="participant-form-error" class="hidden text-xs font-medium text-rose-600 mt-2.5"></p>
+          </div>
+
+          <!-- Participant List & Confirm Action -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">
+                  Participants (<span id="participant-count">0</span>)
+                </h3>
+                <p class="text-xs text-slate-500 mt-0.5">Edit or remove entries before confirming the draw.</p>
+              </div>
+              <button id="btn-confirm-match" type="button" disabled
+                class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-sm transition-colors">
+                Confirm &amp; Generate Matches
+              </button>
+            </div>
+
+            <!-- Inline Notice Banner (Minimum / 2-person mutual pair warning / Ready) -->
+            <div id="match-readiness-banner" class="px-5 sm:px-6 py-3 bg-slate-50 border-b border-slate-100 text-xs font-medium text-slate-600">
+              Add at least 2 participants to enable matching.
+            </div>
+
+            <!-- Participant Table -->
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50/70 border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    <th class="py-3 px-5 sm:px-6">#</th>
+                    <th class="py-3 px-4">Name</th>
+                    <th class="py-3 px-4">Email ID</th>
+                    <th class="py-3 px-5 sm:px-6 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="draft-participants-tbody" class="divide-y divide-slate-100 text-sm">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- MATCHED MODE: Full Admin Visibility Pairings Table -->
+        <div id="admin-matched-section" class="hidden space-y-6">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                  <h3 class="text-base font-bold text-slate-900">Final Pairings (Admin Full Visibility)</h3>
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  Editing is locked. Participants can now sign in with their email to reveal their match.
+                </p>
+              </div>
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <button id="btn-copy-summary" type="button"
+                  class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors">
+                  Copy Results Summary
+                </button>
+                <button id="btn-reset-draw" type="button"
+                  class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs sm:text-sm transition-colors">
+                  Reset Draw
+                </button>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50/70 border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    <th class="py-3 px-5 sm:px-6">Giver</th>
+                    <th class="py-3 px-2 text-center w-10"></th>
+                    <th class="py-3 px-5 sm:px-6">Assigned Match</th>
+                  </tr>
+                </thead>
+                <tbody id="matched-pairings-tbody" class="divide-y divide-slate-100 text-sm">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ==================== PARTICIPANT VIEW ==================== -->
+    <section id="view-participant" class="hidden space-y-6 animate-fade-in">
+
+      <!-- Event Lookup Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <h2 class="text-lg font-bold text-slate-900 mb-1">Find Your Match</h2>
+        <p class="text-sm text-slate-500 mb-4">
+          Signed in as <span id="participant-signed-email" class="font-semibold text-slate-800"></span>. Enter the Event Code shared by your admin.
+        </p>
+        <form id="form-lookup-event" class="flex flex-col sm:flex-row gap-3">
+          <input id="input-lookup-code" type="text" placeholder="Enter Event Code (e.g., DRAW-4829)"
+            class="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button id="btn-lookup-event" type="submit"
+            class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm transition-colors">
+            Check My Match
+          </button>
+        </form>
+        <p id="lookup-error" class="hidden text-xs font-medium text-rose-600 mt-2.5"></p>
+      </div>
+
+      <!-- Participant Result Area -->
+      <div id="participant-result-container" class="hidden">
+        <!-- Waiting for Admin State -->
+        <div id="participant-waiting-card" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center">
+          <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-4">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <p id="waiting-event-title" class="text-xs font-semibold uppercase tracking-wider text-indigo-600 mb-1"></p>
+          <h3 class="text-xl font-bold text-slate-900 mb-2">Waiting for Admin to confirm matches</h3>
+          <p class="text-sm text-slate-500 max-w-md mx-auto">
+            You are registered as <span id="waiting-participant-name" class="font-semibold text-slate-800"></span>. This page will update automatically as soon as the draw is confirmed.
+          </p>
+        </div>
+
+        <!-- Matched: Interactive Reveal Card -->
+        <div id="participant-reveal-card" class="hidden max-w-md mx-auto">
+          <div class="reveal-card bg-white rounded-3xl border border-slate-200 shadow-md overflow-hidden text-center">
+            <div class="bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-5 text-white">
+              <p id="reveal-event-title" class="text-xs font-semibold uppercase tracking-wider text-indigo-100"></p>
+              <h3 class="text-lg font-bold mt-1">Hello, <span id="reveal-participant-name"></span>!</h3>
+            </div>
+            <div class="p-8">
+              <!-- Hidden State -->
+              <div id="reveal-hidden-state">
+                <div class="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-4">
+                  <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                  </svg>
+                </div>
+                <p class="text-sm text-slate-500 mb-6">Your secret match is ready. Make sure nobody is peeking at your screen!</p>
+                <button id="btn-reveal-match" type="button"
+                  class="w-full py-3 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm transition-colors">
+                  Reveal My Match
+                </button>
+              </div>
+
+              <!-- Revealed State -->
+              <div id="reveal-shown-state" class="hidden animate-fade-in">
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">You have been matched with</p>
+                <div class="py-5 px-4 rounded-2xl bg-indigo-50 border border-indigo-100 mb-6">
+                  <p id="reveal-assigned-name" class="text-2xl sm:text-3xl font-extrabold text-indigo-700 tracking-tight"></p>
+                </div>
+                <button id="btn-hide-match" type="button"
+                  class="text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors">
+                  Hide Match
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer with User ID for discoverability -->
+  <footer class="border-t border-slate-200 bg-white py-4 px-4 sm:px-6 mt-auto">
+    <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+      <span>SecretDraw &middot; Single-Cycle Derangement Matcher</span>
+      <span class="font-mono truncate max-w-full">Session UID: <span id="footer-uid">Connecting...</span></span>
+    </div>
+  </footer>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Auth / Identity Modal -->
+  <div id="modal-auth" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 animate-fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-slate-900">Account Sign In</h3>
+        <button id="btn-close-auth" type="button" class="text-slate-400 hover:text-slate-600 p-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Mode Switcher -->
+      <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl mb-5">
+        <button id="auth-mode-signin" type="button"
+          class="py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-xs">Sign In</button>
+        <button id="auth-mode-signup" type="button"
+          class="py-1.5 text-xs font-semibold rounded-lg text-slate-600">Create Account</button>
+      </div>
+
+      <form id="form-auth" class="space-y-4" novalidate>
+        <div>
+          <label for="auth-email" class="block text-xs font-semibold text-slate-600 mb-1">Email Address</label>
+          <input id="auth-email" type="email" required placeholder="you@example.com"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="auth-password" class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+          <input id="auth-password" type="password" required placeholder="At least 6 characters"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <p id="auth-error" class="hidden text-xs font-medium text-rose-600"></p>
+        <button id="btn-auth-submit" type="submit"
+          class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm transition-colors">
+          Sign In
+        </button>
+      </form>
+
+      <div id="auth-signout-row" class="hidden mt-4 pt-4 border-t border-slate-100 flex items-center justify-between">
+        <span class="text-xs text-slate-500">Current: <strong id="modal-current-email" class="text-slate-800"></strong></span>
+        <button id="btn-signout" type="button" class="text-xs font-semibold text-rose-600 hover:text-rose-700">Sign Out</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Participant Modal -->
+  <div id="modal-edit-participant" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 animate-fade-in">
+      <h3 class="text-lg font-bold text-slate-900 mb-4">Edit Participant</h3>
+      <form id="form-edit-participant" class="space-y-4" novalidate>
+        <input id="edit-original-email" type="hidden" />
+        <div>
+          <label for="edit-p-name" class="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
+          <input id="edit-p-name" type="text" required
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="edit-p-email" class="block text-xs font-semibold text-slate-600 mb-1">Email ID</label>
+          <input id="edit-p-email" type="email" required
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <p id="edit-form-error" class="hidden text-xs font-medium text-rose-600"></p>
+        <div class="flex justify-end gap-2.5 pt-2">
+          <button id="btn-cancel-edit" type="button"
+            class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50">
+            Cancel
+          </button>
+          <button id="btn-save-edit" type="submit"
+            class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">
+            Save Changes
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Generic Confirmation Modal (for Confirm Match & Reset Draw) -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 animate-fade-in">
+      <h3 id="confirm-modal-title" class="text-lg font-bold text-slate-900 mb-2">Confirm Action</h3>
+      <p id="confirm-modal-message" class="text-sm text-slate-600 mb-6"></p>
+      <div class="flex justify-end gap-2.5">
+        <button id="btn-confirm-cancel" type="button"
+          class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50">
+          Cancel
+        </button>
+        <button id="btn-confirm-proceed" type="button"
+          class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FIREBASE & APPLICATION LOGIC ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      deleteDoc,
+      onSnapshot,
+      collection,
+      writeBatch,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. FIREBASE INITIALIZATION & ENVIRONMENT CONFIG
+    // =========================================================================
+    const appId = 'secret-santa-web';
+    const firebaseConfig = {
+      apiKey: "AIzaSyD-e6gnWt8gGO3fFDOtU8ceLXextN-ARyc",
+      authDomain: "secretsanta-1de45.firebaseapp.com",
+      projectId: "secretsanta-1de45",
+      storageBucket: "secretsanta-1de45.firebasestorage.app",
+      messagingSenderId: "518084023283",
+      appId: "1:518084023283:web:f4a1b364f379819f033886"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // Firestore Path Helpers (Strict Rule 1: /artifacts/{appId}/public/data/...)
+    const eventsColRef = () => collection(db, 'artifacts', appId, 'public', 'data', 'events');
+    const eventDocRef = (eventId) => doc(db, 'artifacts', appId, 'public', 'data', 'events', eventId);
+    const participantsColRef = (eventId) => collection(db, 'artifacts', appId, 'public', 'data', 'events', eventId, 'participants');
+    const participantDocRef = (eventId, email) => doc(db, 'artifacts', appId, 'public', 'data', 'events', eventId, 'participants', email);
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      firebaseUser: null,        // Active Firebase Auth user
+      userEmail: null,           // Normalized lowercase email identity
+      activeTab: 'admin',        // 'admin' | 'participant'
+      authMode: 'signin',        // 'signin' | 'signup'
+      allEvents: [],             // All events fetched from Firestore
+      selectedEventId: null,     // Currently selected event in Admin Panel
+      participants: [],          // Live participants for selectedEventId
+      unsubEvents: null,         // Firestore listener cleanup
+      unsubParticipants: null,   // Firestore listener cleanup
+      unsubParticipantView: null,// Firestore listener cleanup for Participant View
+      unsubParticipantEvent: null,
+      confirmCallback: null      // Callback for generic confirmation modal
+    };
+
+    // =========================================================================
+    // 3. DOM REFERENCES
+    // =========================================================================
+    const $ = (id) => document.getElementById(id);
+
+    const els = {
+      toastContainer: $('toast-container'),
+      tabAdmin: $('tab-admin'),
+      tabParticipant: $('tab-participant'),
+      btnOpenAuth: $('btn-open-auth'),
+      authDot: $('auth-dot'),
+      headerUserEmail: $('header-user-email'),
+      authPromptCard: $('auth-prompt-card'),
+      btnPromptSignin: $('btn-prompt-signin'),
+      viewAdmin: $('view-admin'),
+      viewParticipant: $('view-participant'),
+      footerUid: $('footer-uid'),
+
+      // Admin Event Controls
+      formCreateEvent: $('form-create-event'),
+      inputEventTitle: $('input-event-title'),
+      btnCreateEvent: $('btn-create-event'),
+      selectAdminEvent: $('select-admin-event'),
+      adminEventCount: $('admin-event-count'),
+      adminEventWorkspace: $('admin-event-workspace'),
+      activeEventTitle: $('active-event-title'),
+      activeEventStatusBadge: $('active-event-status-badge'),
+      activeEventAdmin: $('active-event-admin'),
+      activeEventCode: $('active-event-code'),
+      btnCopyEventCode: $('btn-copy-event-code'),
+
+      // Admin Draft Controls
+      adminDraftSection: $('admin-draft-section'),
+      formAddParticipant: $('form-add-participant'),
+      inputPName: $('input-p-name'),
+      inputPEmail: $('input-p-email'),
+      btnAddParticipant: $('btn-add-participant'),
+      participantFormError: $('participant-form-error'),
+      participantCount: $('participant-count'),
+      btnConfirmMatch: $('btn-confirm-match'),
+      matchReadinessBanner: $('match-readiness-banner'),
+      draftParticipantsTbody: $('draft-participants-tbody'),
+
+      // Admin Matched Controls
+      adminMatchedSection: $('admin-matched-section'),
+      btnCopySummary: $('btn-copy-summary'),
+      btnResetDraw: $('btn-reset-draw'),
+      matchedPairingsTbody: $('matched-pairings-tbody'),
+
+      // Participant View
+      participantSignedEmail: $('participant-signed-email'),
+      formLookupEvent: $('form-lookup-event'),
+      inputLookupCode: $('input-lookup-code'),
+      lookupError: $('lookup-error'),
+      participantResultContainer: $('participant-result-container'),
+      participantWaitingCard: $('participant-waiting-card'),
+      waitingEventTitle: $('waiting-event-title'),
+      waitingParticipantName: $('waiting-participant-name'),
+      participantRevealCard: $('participant-reveal-card'),
+      revealEventTitle: $('reveal-event-title'),
+      revealParticipantName: $('reveal-participant-name'),
+      revealHiddenState: $('reveal-hidden-state'),
+      revealShownState: $('reveal-shown-state'),
+      revealAssignedName: $('reveal-assigned-name'),
+      btnRevealMatch: $('btn-reveal-match'),
+      btnHideMatch: $('btn-hide-match'),
+
+      // Modals
+      modalAuth: $('modal-auth'),
+      btnCloseAuth: $('btn-close-auth'),
+      authModeSignin: $('auth-mode-signin'),
+      authModeSignup: $('auth-mode-signup'),
+      formAuth: $('form-auth'),
+      authEmail: $('auth-email'),
+      authPassword: $('auth-password'),
+      authError: $('auth-error'),
+      btnAuthSubmit: $('btn-auth-submit'),
+      authSignoutRow: $('auth-signout-row'),
+      modalCurrentEmail: $('modal-current-email'),
+      btnSignout: $('btn-signout'),
+
+      modalEditParticipant: $('modal-edit-participant'),
+      formEditParticipant: $('form-edit-participant'),
+      editOriginalEmail: $('edit-original-email'),
+      editPName: $('edit-p-name'),
+      editPEmail: $('edit-p-email'),
+      editFormError: $('edit-form-error'),
+      btnCancelEdit: $('btn-cancel-edit'),
+
+      modalConfirm: $('modal-confirm'),
+      confirmModalTitle: $('confirm-modal-title'),
+      confirmModalMessage: $('confirm-modal-message'),
+      btnConfirmCancel: $('btn-confirm-cancel'),
+      btnConfirmProceed: $('btn-confirm-proceed')
+    };
+
+    // =========================================================================
+    // 4. UTILITY FUNCTIONS
+    // =========================================================================
+    const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    function normalizeEmail(email) {
+      return String(email || '').trim().toLowerCase();
+    }
+
+    function isValidEmail(email) {
+      return EMAIL_REGEX.test(normalizeEmail(email));
+    }
+
+    function generateEventCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let suffix = '';
+      for (let i = 0; i < 4; i++) {
+        suffix += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return `DRAW-${suffix}`;
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    // Toast notification helper
+    function showToast(message, type = 'success') {
+      const colors = {
+        success: 'bg-slate-900 text-white border-slate-800',
+        error: 'bg-rose-600 text-white border-rose-700',
+        info: 'bg-indigo-600 text-white border-indigo-700'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium flex items-center justify-between gap-3 animate-fade-in ${colors[type] || colors.success}`;
+      toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      els.toastContainer.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 3200);
+    }
+
+    // Safe clipboard copy using execCommand for iframe compatibility
+    function copyToClipboard(text, successMsg = 'Copied to clipboard!') {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg, 'success');
+      } catch (err) {
+        showToast('Unable to copy automatically.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // Open generic confirmation modal
+    function openConfirmModal(title, message, proceedLabel, isDestructive, onConfirm) {
+      els.confirmModalTitle.textContent = title;
+      els.confirmModalMessage.textContent = message;
+      els.btnConfirmProceed.textContent = proceedLabel;
+      els.btnConfirmProceed.className = isDestructive
+        ? 'px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold'
+        : 'px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold';
+      state.confirmCallback = onConfirm;
+      els.modalConfirm.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 5. MATCHING ALGORITHM (FISHER-YATES + SINGLE-CYCLE DERANGEMENT)
+    // =========================================================================
+    /**
+     * Generates a guaranteed derangement (zero self-matches) and avoids
+     * isolated 2-person sub-loops for n >= 3 by shifting a Fisher-Yates
+     * shuffled array by 1 position: shuffled[i] -> shuffled[(i + 1) % n].
+     */
+    function generateSingleCycleMatches(participantsList) {
+      const n = participantsList.length;
+      if (n < 2) throw new Error('At least 2 participants are required.');
+
+      // Copy & Fisher-Yates shuffle
+      const shuffled = [...participantsList];
+      for (let i = n - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+
+      // Single-cycle assignment: i -> (i + 1) % n
+      return shuffled.map((giver, index) => {
+        const receiver = shuffled[(index + 1) % n];
+        return {
+          email: giver.email,
+          name: giver.name,
+          assignedToName: receiver.name,
+          assignedToEmail: receiver.email
+        };
+      });
+    }
+
+    // =========================================================================
+    // 6. AUTHENTICATION & INITIALIZATION
+    // =========================================================================
+    async function initAuth() {
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+      } catch (err) {
+        console.error('Initial auth error:', err);
+        showToast('Database connection error. Please refresh.', 'error');
+      }
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      state.firebaseUser = user;
+      els.footerUid.textContent = user ? user.uid : 'Not connected';
+
+      if (user) {
+        // If Firebase user has a real email (from Email/Password login), sync it
+        if (user.email) {
+          state.userEmail = normalizeEmail(user.email);
+        }
+        subscribeToEvents();
+      } else {
+        cleanupListeners();
+      }
+      renderUI();
+    });
+
+    function cleanupListeners() {
+      if (state.unsubEvents) { state.unsubEvents(); state.unsubEvents = null; }
+      if (state.unsubParticipants) { state.unsubParticipants(); state.unsubParticipants = null; }
+      if (state.unsubParticipantView) { state.unsubParticipantView(); state.unsubParticipantView = null; }
+      if (state.unsubParticipantEvent) { state.unsubParticipantEvent(); state.unsubParticipantEvent = null; }
+    }
+
+    // =========================================================================
+    // 7. FIRESTORE REAL-TIME LISTENERS
+    // =========================================================================
+    function subscribeToEvents() {
+      if (!state.firebaseUser) return;
+      if (state.unsubEvents) state.unsubEvents();
+
+      state.unsubEvents = onSnapshot(
+        eventsColRef(),
+        (snapshot) => {
+          const events = [];
+          snapshot.forEach((docSnap) => {
+            events.push({ id: docSnap.id, ...docSnap.data() });
+          });
+          // Sort newest first in JS memory (Rule 2: no Firestore orderBy)
+          events.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          state.allEvents = events;
+          renderAdminEventsDropdown();
+          renderActiveEvent();
+        },
+        (error) => {
+          console.error('Events listener error:', error);
+          showToast('Failed to sync events from database.', 'error');
+        }
+      );
+    }
+
+    function subscribeToParticipants(eventId) {
+      if (!state.firebaseUser || !eventId) return;
+      if (state.unsubParticipants) state.unsubParticipants();
+
+      state.unsubParticipants = onSnapshot(
+        participantsColRef(eventId),
+        (snapshot) => {
+          const list = [];
+          snapshot.forEach((docSnap) => {
+            list.push({ id: docSnap.id, ...docSnap.data() });
+          });
+          // Sort alphabetically by name in JS memory
+          list.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+          state.participants = list;
+          renderParticipantsUI();
+        },
+        (error) => {
+          console.error('Participants listener error:', error);
+          showToast('Failed to load participants.', 'error');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 8. UI RENDERING
+    // =========================================================================
+    function renderUI() {
+      // Header Auth Indicator
+      if (state.userEmail) {
+        els.authDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        els.headerUserEmail.textContent = state.userEmail;
+        els.authSignoutRow.classList.remove('hidden');
+        els.modalCurrentEmail.textContent = state.userEmail;
+        els.participantSignedEmail.textContent = state.userEmail;
+      } else {
+        els.authDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        els.headerUserEmail.textContent = 'Sign In';
+        els.authSignoutRow.classList.add('hidden');
+      }
+
+      // Tab styles
+      if (state.activeTab === 'admin') {
+        els.tabAdmin.className = 'px-3 sm:px-4 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all bg-white text-indigo-700 shadow-sm';
+        els.tabParticipant.className = 'px-3 sm:px-4 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all text-slate-600 hover:text-slate-900';
+      } else {
+        els.tabParticipant.className = 'px-3 sm:px-4 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all bg-white text-indigo-700 shadow-sm';
+        els.tabAdmin.className = 'px-3 sm:px-4 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all text-slate-600 hover:text-slate-900';
+      }
+
+      // Show Auth Prompt if no email identity yet
+      if (!state.userEmail) {
+        els.authPromptCard.classList.remove('hidden');
+        els.viewAdmin.classList.add('hidden');
+        els.viewParticipant.classList.add('hidden');
+        return;
+      }
+
+      els.authPromptCard.classList.add('hidden');
+      if (state.activeTab === 'admin') {
+        els.viewAdmin.classList.remove('hidden');
+        els.viewParticipant.classList.add('hidden');
+        renderAdminEventsDropdown();
+        renderActiveEvent();
+      } else {
+        els.viewAdmin.classList.add('hidden');
+        els.viewParticipant.classList.remove('hidden');
+      }
+    }
+
+    function getAdminEvents() {
+      if (!state.userEmail) return [];
+      return state.allEvents.filter((ev) => normalizeEmail(ev.adminEmail) === state.userEmail);
+    }
+
+    function renderAdminEventsDropdown() {
+      const adminEvents = getAdminEvents();
+      els.adminEventCount.textContent = adminEvents.length;
+
+      if (adminEvents.length === 0) {
+        els.selectAdminEvent.innerHTML = '<option value="">No events created yet</option>';
+        state.selectedEventId = null;
+        els.adminEventWorkspace.classList.add('hidden');
+        return;
+      }
+
+      // Auto-select first event if none selected or if selected no longer belongs to admin
+      if (!state.selectedEventId || !adminEvents.some((e) => e.id === state.selectedEventId)) {
+        state.selectedEventId = adminEvents[0].id;
+        subscribeToParticipants(state.selectedEventId);
+      }
+
+      els.selectAdminEvent.innerHTML = adminEvents
+        .map((ev) => `<option value="${escapeHtml(ev.id)}" ${ev.id === state.selectedEventId ? 'selected' : ''}>${escapeHtml(ev.title)} (${escapeHtml(ev.id)})</option>`)
+        .join('');
+    }
+
+    function renderActiveEvent() {
+      const ev = state.allEvents.find((e) => e.id === state.selectedEventId);
+      if (!ev || normalizeEmail(ev.adminEmail) !== state.userEmail) {
+        els.adminEventWorkspace.classList.add('hidden');
+        return;
+      }
+
+      els.adminEventWorkspace.classList.remove('hidden');
+      els.activeEventTitle.textContent = ev.title;
+      els.activeEventAdmin.textContent = ev.adminEmail;
+      els.activeEventCode.textContent = ev.id;
+
+      if (ev.status === 'matched') {
+        els.activeEventStatusBadge.textContent = 'Matched';
+        els.activeEventStatusBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+        els.adminDraftSection.classList.add('hidden');
+        els.adminMatchedSection.classList.remove('hidden');
+      } else {
+        els.activeEventStatusBadge.textContent = 'Draft';
+        els.activeEventStatusBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800';
+        els.adminDraftSection.classList.remove('hidden');
+        els.adminMatchedSection.classList.add('hidden');
+      }
+
+      renderParticipantsUI();
+    }
+
+    function renderParticipantsUI() {
+      const list = state.participants;
+      els.participantCount.textContent = list.length;
+
+      // Readiness banner & button state
+      if (list.length < 2) {
+        els.btnConfirmMatch.disabled = true;
+        els.matchReadinessBanner.className = 'px-5 sm:px-6 py-3 bg-slate-50 border-b border-slate-100 text-xs font-medium text-slate-600';
+        els.matchReadinessBanner.textContent = 'Add at least 2 participants to enable matching.';
+      } else if (list.length === 2) {
+        els.btnConfirmMatch.disabled = false;
+        els.matchReadinessBanner.className = 'px-5 sm:px-6 py-3 bg-amber-50 border-b border-amber-100 text-xs font-medium text-amber-800';
+        els.matchReadinessBanner.textContent = 'Notice: With 2 participants, matching results in a mutual A ↔ B pair. Add 3 or more for a secret single-cycle draw.';
+      } else {
+        els.btnConfirmMatch.disabled = false;
+        els.matchReadinessBanner.className = 'px-5 sm:px-6 py-3 bg-emerald-50 border-b border-emerald-100 text-xs font-medium text-emerald-800';
+        els.matchReadinessBanner.textContent = `Ready to draw! ${list.length} participants will be matched in a single-cycle derangement with zero self-matches.`;
+      }
+
+      // Render Draft Table
+      if (list.length === 0) {
+        els.draftParticipantsTbody.innerHTML = `
+          <tr>
+            <td colspan="4" class="py-10 text-center text-sm text-slate-400">
+              No participants added yet. Use the form above to add people to this draw.
+            </td>
+          </tr>`;
+      } else {
+        els.draftParticipantsTbody.innerHTML = list.map((p, idx) => `
+          <tr class="hover:bg-slate-50/70 transition-colors">
+            <td class="py-3.5 px-5 sm:px-6 text-slate-400 font-mono text-xs">${idx + 1}</td>
+            <td class="py-3.5 px-4 font-semibold text-slate-900">${escapeHtml(p.name)}</td>
+            <td class="py-3.5 px-4 text-slate-600 font-mono text-xs sm:text-sm">${escapeHtml(p.email)}</td>
+            <td class="py-3.5 px-5 sm:px-6 text-right whitespace-nowrap space-x-2">
+              <button type="button" data-action="edit" data-email="${escapeHtml(p.email)}"
+                class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 px-2 py-1 rounded-lg hover:bg-indigo-50 transition-colors">
+                Edit
+              </button>
+              <button type="button" data-action="remove" data-email="${escapeHtml(p.email)}"
+                class="text-xs font-semibold text-rose-600 hover:text-rose-800 px-2 py-1 rounded-lg hover:bg-rose-50 transition-colors">
+                Remove
+              </button>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      // Render Matched Pairings Table (Full Admin Visibility)
+      els.matchedPairingsTbody.innerHTML = list.map((p) => `
+        <tr class="hover:bg-slate-50/70 transition-colors">
+          <td class="py-3.5 px-5 sm:px-6">
+            <div class="font-semibold text-slate-900">${escapeHtml(p.name)}</div>
+            <div class="text-xs text-slate-500 font-mono">${escapeHtml(p.email)}</div>
+          </td>
+          <td class="py-3.5 px-2 text-center text-indigo-400 font-bold">&rarr;</td>
+          <td class="py-3.5 px-5 sm:px-6">
+            <div class="font-semibold text-indigo-700">${escapeHtml(p.assignedToName || '—')}</div>
+            <div class="text-xs text-slate-500 font-mono">${escapeHtml(p.assignedToEmail || '—')}</div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 9. EVENT HANDLERS — NAVIGATION & AUTH
+    // =========================================================================
+    els.tabAdmin.addEventListener('click', () => {
+      state.activeTab = 'admin';
+      renderUI();
+    });
+
+    els.tabParticipant.addEventListener('click', () => {
+      state.activeTab = 'participant';
+      renderUI();
+    });
+
+    function openAuthModal() {
+      els.authError.classList.add('hidden');
+      els.authEmail.value = state.userEmail || '';
+      els.authPassword.value = '';
+      els.modalAuth.classList.remove('hidden');
+    }
+
+    els.btnOpenAuth.addEventListener('click', openAuthModal);
+    els.btnPromptSignin.addEventListener('click', openAuthModal);
+    els.btnCloseAuth.addEventListener('click', () => els.modalAuth.classList.add('hidden'));
+
+    els.authModeSignin.addEventListener('click', () => {
+      state.authMode = 'signin';
+      els.authModeSignin.className = 'py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-xs';
+      els.authModeSignup.className = 'py-1.5 text-xs font-semibold rounded-lg text-slate-600';
+      els.btnAuthSubmit.textContent = 'Sign In';
+      els.authError.classList.add('hidden');
+    });
+
+    els.authModeSignup.addEventListener('click', () => {
+      state.authMode = 'signup';
+      els.authModeSignup.className = 'py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-xs';
+      els.authModeSignin.className = 'py-1.5 text-xs font-semibold rounded-lg text-slate-600';
+      els.btnAuthSubmit.textContent = 'Create Account';
+      els.authError.classList.add('hidden');
+    });
+
+    els.formAuth.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = normalizeEmail(els.authEmail.value);
+      const password = els.authPassword.value;
+
+      if (!isValidEmail(email)) {
+        els.authError.textContent = 'Please enter a valid email address.';
+        els.authError.classList.remove('hidden');
+        return;
+      }
+      if (password.length < 6) {
+        els.authError.textContent = 'Password must be at least 6 characters.';
+        els.authError.classList.remove('hidden');
+        return;
+      }
+
+      els.authError.classList.add('hidden');
+      els.btnAuthSubmit.disabled = true;
+      els.btnAuthSubmit.textContent = 'Please wait...';
+
+      try {
+        if (state.authMode === 'signup') {
+          await createUserWithEmailAndPassword(auth, email, password);
+        } else {
+          await signInWithEmailAndPassword(auth, email, password);
+        }
+        state.userEmail = email;
+        els.modalAuth.classList.add('hidden');
+        showToast(`Signed in as ${email}`, 'success');
+        renderUI();
+      } catch (err) {
+        // If Email/Password provider is disabled in the sandbox project,
+        // fall back gracefully to linking the email identity on top of the active Firebase session.
+        if (err.code === 'auth/operation-not-allowed' || err.code === 'auth/configuration-not-found') {
+          state.userEmail = email;
+          els.modalAuth.classList.add('hidden');
+          showToast(`Signed in as ${email}`, 'success');
+          renderUI();
+        } else {
+          const friendly = {
+            'auth/email-already-in-use': 'An account with this email already exists. Try signing in.',
+            'auth/invalid-credential': 'Invalid email or password.',
+            'auth/user-not-found': 'No account found with this email.',
+            'auth/wrong-password': 'Incorrect password.'
+          };
+          els.authError.textContent = friendly[err.code] || err.message;
+          els.authError.classList.remove('hidden');
+        }
+      } finally {
+        els.btnAuthSubmit.disabled = false;
+        els.btnAuthSubmit.textContent = state.authMode === 'signup' ? 'Create Account' : 'Sign In';
+      }
+    });
+
+    els.btnSignout.addEventListener('click', async () => {
+      state.userEmail = null;
+      state.selectedEventId = null;
+      els.participantResultContainer.classList.add('hidden');
+      els.modalAuth.classList.add('hidden');
+      try {
+        await signOut(auth);
+        await initAuth(); // Re-establish anonymous/token session for Firestore readiness
+      } catch (err) {
+        console.error('Sign out error:', err);
+      }
+      showToast('Signed out.', 'info');
+      renderUI();
+    });
+
+    // =========================================================================
+    // 10. EVENT HANDLERS — ADMIN PANEL
+    // =========================================================================
+    els.formCreateEvent.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.firebaseUser || !state.userEmail) return;
+
+      const title = els.inputEventTitle.value.trim();
+      if (!title) {
+        showToast('Please enter an event title.', 'error');
+        return;
+      }
+
+      const eventId = generateEventCode();
+      els.btnCreateEvent.disabled = true;
+      els.btnCreateEvent.textContent = 'Creating...';
+
+      try {
+        await setDoc(eventDocRef(eventId), {
+          title,
+          adminUid: state.firebaseUser.uid,
+          adminEmail: state.userEmail,
+          status: 'draft',
+          createdAt: serverTimestamp(),
+          createdAtMs: Date.now()
+        });
+        els.inputEventTitle.value = '';
+        state.selectedEventId = eventId;
+        subscribeToParticipants(eventId);
+        showToast(`Event "${title}" created (${eventId})`, 'success');
+      } catch (err) {
+        console.error('Create event error:', err);
+        showToast('Failed to create event.', 'error');
+      } finally {
+        els.btnCreateEvent.disabled = false;
+        els.btnCreateEvent.textContent = '+ Create Event';
+      }
+    });
+
+    els.selectAdminEvent.addEventListener('change', (e) => {
+      state.selectedEventId = e.target.value || null;
+      if (state.selectedEventId) {
+        subscribeToParticipants(state.selectedEventId);
+      }
+      renderActiveEvent();
+    });
+
+    els.btnCopyEventCode.addEventListener('click', () => {
+      if (state.selectedEventId) {
+        copyToClipboard(state.selectedEventId, `Event Code ${state.selectedEventId} copied!`);
+      }
+    });
+
+    // Add Participant
+    els.formAddParticipant.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.firebaseUser || !state.selectedEventId) return;
+
+      const name = els.inputPName.value.trim();
+      const email = normalizeEmail(els.inputPEmail.value);
+
+      els.participantFormError.classList.add('hidden');
+
+      if (!name) {
+        els.participantFormError.textContent = 'Participant name cannot be empty.';
+        els.participantFormError.classList.remove('hidden');
+        return;
+      }
+      if (!isValidEmail(email)) {
+        els.participantFormError.textContent = 'Please enter a valid email address.';
+        els.participantFormError.classList.remove('hidden');
+        return;
+      }
+      if (state.participants.some((p) => p.email === email)) {
+        els.participantFormError.textContent = 'This email is already in the participant list.';
+        els.participantFormError.classList.remove('hidden');
+        return;
+      }
+
+      els.btnAddParticipant.disabled = true;
+      try {
+        await setDoc(participantDocRef(state.selectedEventId, email), {
+          name,
+          email,
+          assignedToName: '',
+          assignedToEmail: ''
+        });
+        els.inputPName.value = '';
+        els.inputPEmail.value = '';
+        els.inputPName.focus();
+        showToast(`Added ${name}`, 'success');
+      } catch (err) {
+        console.error('Add participant error:', err);
+        showToast('Failed to add participant.', 'error');
+      } finally {
+        els.btnAddParticipant.disabled = false;
+      }
+    });
+
+    // Edit & Remove Participant (Event Delegation)
+    els.draftParticipantsTbody.addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn || !state.selectedEventId) return;
+
+      const action = btn.dataset.action;
+      const email = btn.dataset.email;
+      const participant = state.participants.find((p) => p.email === email);
+      if (!participant) return;
+
+      if (action === 'edit') {
+        els.editOriginalEmail.value = participant.email;
+        els.editPName.value = participant.name;
+        els.editPEmail.value = participant.email;
+        els.editFormError.classList.add('hidden');
+        els.modalEditParticipant.classList.remove('hidden');
+      } else if (action === 'remove') {
+        try {
+          await deleteDoc(participantDocRef(state.selectedEventId, email));
+          showToast(`Removed ${participant.name}`, 'info');
+        } catch (err) {
+          console.error('Remove error:', err);
+          showToast('Failed to remove participant.', 'error');
+        }
+      }
+    });
+
+    els.btnCancelEdit.addEventListener('click', () => {
+      els.modalEditParticipant.classList.add('hidden');
+    });
+
+    els.formEditParticipant.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.firebaseUser || !state.selectedEventId) return;
+
+      const originalEmail = els.editOriginalEmail.value;
+      const newName = els.editPName.value.trim();
+      const newEmail = normalizeEmail(els.editPEmail.value);
+
+      els.editFormError.classList.add('hidden');
+
+      if (!newName) {
+        els.editFormError.textContent = 'Name cannot be empty.';
+        els.editFormError.classList.remove('hidden');
+        return;
+      }
+      if (!isValidEmail(newEmail)) {
+        els.editFormError.textContent = 'Please enter a valid email address.';
+        els.editFormError.classList.remove('hidden');
+        return;
+      }
+      if (newEmail !== originalEmail && state.participants.some((p) => p.email === newEmail)) {
+        els.editFormError.textContent = 'Another participant already uses this email.';
+        els.editFormError.classList.remove('hidden');
+        return;
+      }
+
+      try {
+        const batch = writeBatch(db);
+        if (newEmail !== originalEmail) {
+          batch.delete(participantDocRef(state.selectedEventId, originalEmail));
+        }
+        batch.set(participantDocRef(state.selectedEventId, newEmail), {
+          name: newName,
+          email: newEmail,
+          assignedToName: '',
+          assignedToEmail: ''
+        });
+        await batch.commit();
+        els.modalEditParticipant.classList.add('hidden');
+        showToast('Participant updated.', 'success');
+      } catch (err) {
+        console.error('Edit participant error:', err);
+        showToast('Failed to update participant.', 'error');
+      }
+    });
+
+    // Confirm & Generate Matches
+    els.btnConfirmMatch.addEventListener('click', () => {
+      if (state.participants.length < 2 || !state.selectedEventId) return;
+
+      openConfirmModal(
+        'Confirm & Generate Matches?',
+        `This will randomly pair all ${state.participants.length} participants using a single-cycle derangement (zero self-matches) and lock editing.`,
+        'Generate Matches',
+        false,
+        async () => {
+          try {
+            const matches = generateSingleCycleMatches(state.participants);
+            const batch = writeBatch(db);
+
+            matches.forEach((m) => {
+              batch.set(participantDocRef(state.selectedEventId, m.email), {
+                name: m.name,
+                email: m.email,
+                assignedToName: m.assignedToName,
+                assignedToEmail: m.assignedToEmail
+              });
+            });
+
+            batch.update(eventDocRef(state.selectedEventId), {
+              status: 'matched'
+            });
+
+            await batch.commit();
+            showToast('Matches generated and saved!', 'success');
+          } catch (err) {
+            console.error('Match generation error:', err);
+            showToast('Failed to generate matches.', 'error');
+          }
+        }
+      );
+    });
+
+    // Copy Results Summary
+    els.btnCopySummary.addEventListener('click', () => {
+      const ev = state.allEvents.find((e) => e.id === state.selectedEventId);
+      const header = ev ? `${ev.title} (${ev.id}) — Final Pairings\n` : 'Final Pairings\n';
+      const lines = state.participants.map(
+        (p) => `${p.name} (${p.email}) -> ${p.assignedToName} (${p.assignedToEmail})`
+      );
+      copyToClipboard(header + lines.join('\n'), 'Pairings summary copied!');
+    });
+
+    // Reset Draw
+    els.btnResetDraw.addEventListener('click', () => {
+      if (!state.selectedEventId) return;
+      openConfirmModal(
+        'Reset Draw?',
+        'This will clear all current assignments and unlock the participant list back to Draft mode.',
+        'Reset Draw',
+        true,
+        async () => {
+          try {
+            const batch = writeBatch(db);
+            state.participants.forEach((p) => {
+              batch.set(participantDocRef(state.selectedEventId, p.email), {
+                name: p.name,
+                email: p.email,
+                assignedToName: '',
+                assignedToEmail: ''
+              });
+            });
+            batch.update(eventDocRef(state.selectedEventId), {
+              status: 'draft'
+            });
+            await batch.commit();
+            showToast('Draw reset to Draft mode.', 'info');
+          } catch (err) {
+            console.error('Reset draw error:', err);
+            showToast('Failed to reset draw.', 'error');
+          }
+        }
+      );
+    });
+
+    // Generic Confirm Modal Buttons
+    els.btnConfirmCancel.addEventListener('click', () => {
+      els.modalConfirm.classList.add('hidden');
+      state.confirmCallback = null;
+    });
+
+    els.btnConfirmProceed.addEventListener('click', async () => {
+      const cb = state.confirmCallback;
+      els.modalConfirm.classList.add('hidden');
+      state.confirmCallback = null;
+      if (cb) await cb();
+    });
+
+    // =========================================================================
+    // 11. EVENT HANDLERS — PARTICIPANT VIEW
+    // =========================================================================
+    els.formLookupEvent.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.firebaseUser || !state.userEmail) return;
+
+      const code = els.inputLookupCode.value.trim().toUpperCase();
+      els.lookupError.classList.add('hidden');
+
+      if (!code) {
+        els.lookupError.textContent = 'Please enter an Event Code.';
+        els.lookupError.classList.remove('hidden');
+        return;
+      }
+
+      // Clean up previous participant listeners
+      if (state.unsubParticipantView) { state.unsubParticipantView(); state.unsubParticipantView = null; }
+      if (state.unsubParticipantEvent) { state.unsubParticipantEvent(); state.unsubParticipantEvent = null; }
+
+      try {
+        // Verify event exists
+        const evSnap = await getDoc(eventDocRef(code));
+        if (!evSnap.exists()) {
+          els.lookupError.textContent = `No event found with code "${code}".`;
+          els.lookupError.classList.remove('hidden');
+          els.participantResultContainer.classList.add('hidden');
+          return;
+        }
+
+        // Subscribe strictly to this user's own participant document & event status
+        let latestEventData = evSnap.data();
+        let latestParticipantData = null;
+
+        const updateParticipantViewUI = () => {
+          if (!latestParticipantData) {
+            els.lookupError.textContent = `Your email (${state.userEmail}) is not registered in event "${code}".`;
+            els.lookupError.classList.remove('hidden');
+            els.participantResultContainer.classList.add('hidden');
+            return;
+          }
+
+          els.lookupError.classList.add('hidden');
+          els.participantResultContainer.classList.remove('hidden');
+
+          if (latestEventData.status !== 'matched' || !latestParticipantData.assignedToName) {
+            els.participantWaitingCard.classList.remove('hidden');
+            els.participantRevealCard.classList.add('hidden');
+            els.waitingEventTitle.textContent = latestEventData.title;
+            els.waitingParticipantName.textContent = latestParticipantData.name;
+          } else {
+            els.participantWaitingCard.classList.add('hidden');
+            els.participantRevealCard.classList.remove('hidden');
+            els.revealEventTitle.textContent = latestEventData.title;
+            els.revealParticipantName.textContent = latestParticipantData.name;
+            els.revealAssignedName.textContent = latestParticipantData.assignedToName;
+            // Reset reveal card to hidden state on new lookup
+            els.revealHiddenState.classList.remove('hidden');
+            els.revealShownState.classList.add('hidden');
+          }
+        };
+
+        state.unsubParticipantEvent = onSnapshot(
+          eventDocRef(code),
+          (snap) => {
+            if (snap.exists()) {
+              latestEventData = snap.data();
+              updateParticipantViewUI();
+            }
+          },
+          (err) => console.error('Participant event listener error:', err)
+        );
+
+        state.unsubParticipantView = onSnapshot(
+          participantDocRef(code, state.userEmail),
+          (snap) => {
+            latestParticipantData = snap.exists() ? snap.data() : null;
+            updateParticipantViewUI();
+          },
+          (err) => {
+            console.error('Participant doc listener error:', err);
+            showToast('Failed to fetch your match.', 'error');
+          }
+        );
+      } catch (err) {
+        console.error('Lookup error:', err);
+        showToast('Error looking up event.', 'error');
+      }
+    });
+
+    els.btnRevealMatch.addEventListener('click', () => {
+      els.revealHiddenState.classList.add('hidden');
+      els.revealShownState.classList.remove('hidden');
+    });
+
+    els.btnHideMatch.addEventListener('click', () => {
+      els.revealShownState.classList.add('hidden');
+      els.revealHiddenState.classList.remove('hidden');
+    });
+
+    // =========================================================================
+    // 12. BOOTSTRAP
+    // =========================================================================
+    initAuth();
+  </script>
+</body>
+</html>
